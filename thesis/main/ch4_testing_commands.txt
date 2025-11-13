@@ -1,0 +1,421 @@
+CHAPTER 4 - TESTING COMMANDS AND SCENARIOS
+==========================================
+
+This file contains exact commands to run for testing and generating traffic for Chapter 4 screenshots.
+
+PREREQUISITE: START ALL SERVICES
+=================================
+
+Terminal 1 - Backend Server 1:
+cd /home/rith/intern/1/quic_
+sudo ./backend_server -port 8441 -server-id 1
+
+Terminal 2 - Backend Server 2:
+cd /home/rith/intern/1/quic_
+sudo ./backend_server -port 8442 -server-id 2
+
+Terminal 3 - Backend Server 3:
+cd /home/rith/intern/1/quic_
+sudo ./backend_server -port 8443 -server-id 3
+
+Terminal 4 - Load Balancer:
+cd /home/rith/intern/1/quic_
+sudo ./main
+
+Wait for all services to start, then proceed with tests.
+
+
+TEST 1: HTTP/3 WITH CHROME (Two Clients)
+=========================================
+
+Purpose: Screenshot for chrome-http3-clients.png
+
+Steps:
+1. Open Chrome Browser Window 1
+   - Navigate to: https://192.168.122.10:9443
+   - Wait for page to load
+   - Refresh once to ensure HTTP/3 is used
+   - Note which backend responds (should show in page content)
+
+2. Open Chrome Browser Window 2 (new window, not tab)
+   - Navigate to: https://192.168.122.10:9443
+   - Wait for page to load
+   - Refresh once
+   - Note which backend responds
+
+3. Arrange windows side by side
+4. Take screenshot showing both browsers
+
+Expected Result:
+- Window 1 shows "Backend Server 1" or "Response from 192.168.122.11:8441"
+- Window 2 shows "Backend Server 2" or "Response from 192.168.122.12:8442"
+- Both show successful page load
+
+
+TEST 2: WIRESHARK AT LOAD BALANCER
+===================================
+
+Purpose: Screenshot for lb-wireshark-cid-routing.png
+
+Steps:
+1. On Load Balancer VM (192.168.122.10):
+   sudo wireshark
+
+2. Select the network interface (usually eth0 or ens3)
+   Click "Start capturing packets"
+
+3. In Chrome (from client machine):
+   Navigate to https://192.168.122.10:9443
+
+4. In Wireshark:
+   - Stop capture after seeing traffic
+   - Filter: quic
+   - Look for "Protected Payload" packets
+   - Click on one packet
+   - Expand: QUIC Connection Information → Destination Connection ID
+
+5. Highlight the Destination Connection ID bytes
+   Example: 21:00:01:a5:b2:c7:d8:e9
+
+6. Take screenshot showing:
+   - Packet list with "Protected Payload"
+   - Expanded QUIC header
+   - Destination Connection ID highlighted
+   - Hex bytes visible: 21 00 01 a5 b2 c7 d8 e9
+
+Key Point: The packet is encrypted but CID is visible!
+
+
+TEST 3: WIRESHARK AT BOTH BACKENDS
+===================================
+
+Purpose: Screenshot for backend-wireshark-comparison.png
+
+Steps:
+1. On Backend Server 1 VM (192.168.122.11):
+   sudo wireshark
+   Start capture, filter: quic
+
+2. On Backend Server 2 VM (192.168.122.12):
+   sudo wireshark
+   Start capture, filter: quic
+
+3. From client, open 2 Chrome windows:
+   Window 1: https://192.168.122.10:9443
+   Window 2: https://192.168.122.10:9443
+   Keep both open and refresh several times
+
+4. Stop both Wireshark captures
+
+5. Arrange both Wireshark windows side by side
+
+6. Take screenshot showing:
+   - Left: Backend 1 Wireshark with packets containing Server ID 0x0001
+   - Right: Backend 2 Wireshark with packets containing Server ID 0x0002
+
+7. Annotate to highlight Server IDs in Connection IDs
+
+Key Point: Each backend only receives packets meant for it!
+
+
+TEST 4: TLS HANDSHAKE CAPTURE
+==============================
+
+Purpose: Screenshot for tls-handshake-flow.png
+
+Steps:
+1. On Load Balancer VM:
+   sudo wireshark
+   Start fresh capture
+
+2. Clear Chrome cache (Ctrl+Shift+Del) to force new TLS handshake
+
+3. Navigate to https://192.168.122.10:9443
+
+4. In Wireshark:
+   - Filter: quic.handshake
+   - You should see: Initial, Handshake packets
+   - Click on an Initial packet
+   - Expand: 
+     * QUIC Connection Information
+     * TLS (if visible in Initial packet)
+     * Crypto payload
+
+5. Screenshot showing:
+   - Initial packet with ClientHello
+   - Handshake packets
+   - Connection IDs
+   - TLS handshake passing through unchanged
+
+Key Point: TLS handshake is end-to-end, not terminated at LB!
+
+
+TEST 5: CHROME DEVTOOLS TIMING
+===============================
+
+Purpose: Screenshot for chrome-network-timing.png
+
+Steps:
+1. Open Chrome, press F12 for DevTools
+2. Go to Network tab
+3. Clear previous requests (trash icon)
+4. Navigate to https://192.168.122.10:9443
+5. Wait for page to load completely
+6. In Network tab, click on the main document request (usually first one)
+7. Click on "Timing" sub-tab
+8. Screenshot showing:
+   - Queueing time
+   - Connection Start (QUIC handshake)
+   - SSL/TLS negotiation
+   - Request sent
+   - Waiting (TTFB - Time To First Byte)
+   - Content Download
+   - Total time
+
+Make sure all timing values are clearly visible!
+
+
+TEST 6: PERFORMANCE MEASUREMENT
+================================
+
+Purpose: Collect data for performance table
+
+Method 1: Using curl with timing
+
+A. Test Direct Access (Baseline):
+for i in {1..100}; do
+  curl --http3 -w "%{time_total}\n" -o /dev/null -s https://192.168.122.11:8441
+done > direct_times.txt
+
+Calculate average:
+awk '{sum+=$1; count++; times[count]=$1} END {
+  asort(times);
+  print "Average: " sum/count*1000 " ms";
+  print "Median: " times[int(count/2)]*1000 " ms";
+  print "Min: " times[1]*1000 " ms";
+  print "Max: " times[count]*1000 " ms";
+  print "95th: " times[int(count*0.95)]*1000 " ms";
+  print "99th: " times[int(count*0.99)]*1000 " ms"
+}' direct_times.txt
+
+B. Test Through Load Balancer:
+for i in {1..100}; do
+  curl --http3 -w "%{time_total}\n" -o /dev/null -s https://192.168.122.10:9443
+done > lb_times.txt
+
+awk '{sum+=$1; count++; times[count]=$1} END {
+  asort(times);
+  print "Average: " sum/count*1000 " ms";
+  print "Median: " times[int(count/2)]*1000 " ms";
+  print "Min: " times[1]*1000 " ms";
+  print "Max: " times[count]*1000 " ms";
+  print "95th: " times[int(count*0.95)]*1000 " ms";
+  print "99th: " times[int(count*0.99)]*1000 " ms"
+}' lb_times.txt
+
+C. Calculate Overhead:
+Compare the results from A and B to fill in the performance table.
+
+Method 2: Using Apache Bench (if installed):
+apt-get install apache2-utils
+
+# Direct access
+ab -n 100 -c 1 https://192.168.122.11:8441/
+
+# Through load balancer
+ab -n 100 -c 1 https://192.168.122.10:9443/
+
+
+TEST 7: CONCURRENT CLIENTS TEST
+================================
+
+Purpose: Data for multiple-clients-timing graph
+
+Test with different concurrency levels:
+
+# 2 concurrent clients
+for i in {1..50}; do
+  (curl --http3 -w "%{time_total}\n" -o /dev/null -s https://192.168.122.10:9443 &)
+done | tee concurrent_2.txt
+# Wait for all to finish, then calculate average
+
+# 5 concurrent clients
+for i in {1..50}; do
+  (for j in {1..5}; do
+    curl --http3 -w "%{time_total}\n" -o /dev/null -s https://192.168.122.10:9443 &
+  done
+  wait) &
+done | tee concurrent_5.txt
+
+# 10 concurrent clients
+for i in {1..50}; do
+  (for j in {1..10}; do
+    curl --http3 -w "%{time_total}\n" -o /dev/null -s https://192.168.122.10:9443 &
+  done
+  wait) &
+done | tee concurrent_10.txt
+
+# 20 concurrent clients
+for i in {1..50}; do
+  (for j in {1..20}; do
+    curl --http3 -w "%{time_total}\n" -o /dev/null -s https://192.168.122.10:9443 &
+  done
+  wait) &
+done | tee concurrent_20.txt
+
+Calculate averages:
+for file in concurrent_*.txt; do
+  echo "File: $file"
+  awk '{sum+=$1; count++} END {print "Average: " sum/count*1000 " ms"}' $file
+done
+
+Create a graph/chart with this data.
+
+
+TEST 8: CHROME PROTOCOL VERIFICATION
+=====================================
+
+Purpose: Screenshot for chrome-protocol-h3.png
+
+Steps:
+1. Open Chrome, press F12
+2. Go to Network tab
+3. Right-click on column headers
+4. Enable "Protocol" column (check the box)
+5. Clear previous requests
+6. Navigate to https://192.168.122.10:9443
+7. Refresh page several times
+8. Screenshot showing:
+   - Network tab with Protocol column visible
+   - Multiple requests all showing "h3"
+   - Make sure "h3" is clearly visible
+
+Note: If you see "h2" on first request, that's okay! Refresh once, and subsequent requests should show "h3".
+
+
+TEST 9: LOAD BALANCER CONSOLE LOGS
+===================================
+
+Purpose: Screenshot for lb-console-logs.png
+
+Steps:
+1. Make sure load balancer is running in a terminal (not background)
+   sudo ./main | tee lb_logs.txt
+
+2. From Chrome, send several requests:
+   - Open https://192.168.122.10:9443
+   - Refresh several times
+   - Open in new tab/window
+   - Refresh again
+
+3. Observe the console output showing:
+   - New connections
+   - Backend selection
+   - Connection ID encoding
+   - Routing decisions
+
+4. Screenshot the terminal showing these logs
+
+Example expected output:
+```
+Starting QUIC Load Balancer on :9443
+Backend servers:
+  - Backend 1: 192.168.122.11:8441 (Server ID: 0x0001)
+  - Backend 2: 192.168.122.12:8442 (Server ID: 0x0002)
+  - Backend 3: 192.168.122.13:8443 (Server ID: 0x0003)
+
+[2025-10-26 14:23:41] New connection from 203.0.113.45:52341
+[2025-10-26 14:23:41] Selected backend: Backend 1 (192.168.122.11:8441)
+[2025-10-26 14:23:41] Encoded Connection ID: 0x21000145b2c7d8e9
+[2025-10-26 14:23:42] Routing packet with CID 0x21000145b2c7d8e9 to Backend 1
+[2025-10-26 14:23:42] Routing packet with CID 0x21000145b2c7d8e9 to Backend 1
+[2025-10-26 14:23:43] New connection from 203.0.113.46:52389
+[2025-10-26 14:23:43] Selected backend: Backend 2 (192.168.122.12:8442)
+[2025-10-26 14:23:43] Encoded Connection ID: 0x210002B3F1A4C8D2
+```
+
+
+VERIFICATION COMMANDS
+=====================
+
+Before taking screenshots, verify everything is working:
+
+1. Check all services are running:
+   ps aux | grep -E 'main|backend_server'
+
+2. Check ports are listening:
+   sudo netstat -tulpn | grep -E '9443|8441|8442|8443'
+
+3. Test with curl:
+   curl --http3 -v https://192.168.122.10:9443
+
+4. Check load balancer logs for routing decisions
+
+5. Test from Chrome and verify protocol is h3
+
+
+TROUBLESHOOTING COMMON ISSUES
+==============================
+
+Issue: curl shows "h2" instead of "h3"
+Fix: Make sure to use --http3 or --http3-only flag
+     curl --http3-only https://192.168.122.10:9443
+
+Issue: Chrome shows "h2" instead of "h3"
+Fix: Refresh the page once. First request negotiates HTTP/3 via Alt-Svc header,
+     subsequent requests use HTTP/3.
+
+Issue: Connection refused
+Fix: Make sure firewall allows UDP traffic
+     sudo iptables -A INPUT -p udp --dport 9443 -j ACCEPT
+     sudo iptables -A INPUT -p udp --dport 8441:8443 -j ACCEPT
+
+Issue: Wireshark shows no QUIC packets
+Fix: Filter by UDP first: udp.port == 9443
+     Then if you see UDP traffic, Wireshark should decode it as QUIC
+     Update Wireshark to latest version if QUIC decoding doesn't work
+
+Issue: Can't see Connection ID in Wireshark
+Fix: Expand the QUIC tree:
+     QUIC Connection Information → Destination Connection ID
+     Or for Initial packets:
+     QUIC → QUIC Long Header → Destination Connection ID
+
+
+ANNOTATING SCREENSHOTS
+=======================
+
+For better presentation, consider adding annotations:
+
+1. Use a screenshot tool with annotation (like Flameshot on Linux):
+   apt-get install flameshot
+   flameshot gui
+
+2. Highlight important parts:
+   - Connection ID bytes in Wireshark
+   - "h3" protocol in Chrome
+   - Timing values in DevTools
+   - Server IDs in logs
+
+3. Add text labels:
+   - "Encrypted Payload" pointing to Protected Payload in Wireshark
+   - "Connection ID (Visible)" pointing to DCID
+   - "Server ID = 0x0001" pointing to relevant bytes
+
+4. Use arrows to show flow:
+   - Client → Load Balancer → Backend
+
+
+FINAL CHECKLIST
+================
+
+Before considering Chapter 4 complete:
+
+☐ All 8 screenshots taken and saved in img/ folder
+☐ All screenshots are high resolution and readable
+☐ Performance data collected and tabulated
+☐ Graph created for concurrent clients test
+☐ All figures compile correctly in LaTeX
+☐ Annotations added to key screenshots (optional but recommended)
+☐ Verified that chapter narrative matches the screenshots
+☐ Double-checked all figure references in ch4.tex

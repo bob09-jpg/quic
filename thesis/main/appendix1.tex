@@ -1,0 +1,302 @@
+\section*{APPENDIX A: TESTING COMMANDS AND SCRIPTS}
+\addcontentsline{toc}{section}{APPENDIX A: TESTING COMMANDS AND SCRIPTS}
+
+This appendix provides the complete set of testing commands and scripts used to verify the QUIC load balancer implementation.
+
+\subsection*{A.1 Starting Services}
+
+Before running any tests, all services must be started in separate terminals:
+
+\begin{verbatim}
+# Terminal 1 - Backend Server 1
+cd /home/rith/intern/1/quic_
+sudo ./backend_server -port 8441 -server-id 1
+
+# Terminal 2 - Backend Server 2
+sudo ./backend_server -port 8442 -server-id 2
+
+# Terminal 3 - Backend Server 3
+sudo ./backend_server -port 8443 -server-id 3
+
+# Terminal 4 - Load Balancer
+sudo ./main
+\end{verbatim}
+
+\subsection*{A.2 HTTP/2 to HTTP/3 Upgrade Process}
+
+When a client first connects, it may use HTTP/2. The server advertises HTTP/3 support via the Alt-Svc (Alternative Service) header, allowing the client to upgrade to HTTP/3 for subsequent requests.
+
+\subsubsection*{First Request - HTTP/2 with Alt-Svc Advertisement:}
+
+\begin{verbatim}
+curl -v https://192.168.122.10:9443 2>&1 | grep -E 'HTTP|alt-svc'
+\end{verbatim}
+
+Expected output:
+\begin{verbatim}
+> GET / HTTP/2
+> Host: 192.168.122.10:9443
+> 
+< HTTP/2 200 
+< alt-svc: h3=":9443"; ma=2592000
+\end{verbatim}
+
+The \texttt{alt-svc: h3=":9443"} header tells the client that HTTP/3 is available on port 9443. The \texttt{ma=2592000} parameter specifies the maximum age (in seconds) for which this information is valid (30 days).
+
+\subsubsection*{Subsequent Request - Using HTTP/3:}
+
+Once the client learns about HTTP/3 support, it can use the \texttt{--http3} flag:
+
+\begin{verbatim}
+curl --http3 -v https://192.168.122.10:9443 2>&1 | grep 'HTTP'
+\end{verbatim}
+
+Expected output:
+\begin{verbatim}
+< HTTP/3 200
+\end{verbatim}
+
+\subsubsection*{Force HTTP/3 Only (Skip HTTP/2):}
+
+To force HTTP/3 without fallback to HTTP/2:
+
+\begin{verbatim}
+curl --http3-only -v https://192.168.122.10:9443
+\end{verbatim}
+
+\subsubsection*{Viewing Full Protocol Negotiation:}
+
+To see the complete protocol negotiation process:
+
+\begin{verbatim}
+curl -v --http3 https://192.168.122.10:9443 2>&1 | \
+  grep -E 'ALPN|HTTP|alt-svc|protocol'
+\end{verbatim}
+
+\subsection*{A.3 Performance Testing}
+
+\subsubsection*{Direct Access Baseline Test:}
+
+Test response times by accessing backend servers directly:
+
+\begin{verbatim}
+# Run 100 requests and save timing data
+for i in {1..100}; do
+  curl --http3 -w "%{time_total}\n" -o /dev/null -s \
+    https://192.168.122.11:8441
+done > direct_times.txt
+
+# Calculate statistics
+awk '{sum+=$1; count++; times[count]=$1} END {
+  asort(times);
+  print "Average: " sum/count*1000 " ms";
+  print "Median: " times[int(count/2)]*1000 " ms";
+  print "Min: " times[1]*1000 " ms";
+  print "Max: " times[count]*1000 " ms";
+  print "95th: " times[int(count*0.95)]*1000 " ms";
+  print "99th: " times[int(count*0.99)]*1000 " ms"
+}' direct_times.txt
+\end{verbatim}
+
+\subsubsection*{Load Balancer Performance Test:}
+
+Test response times through the QUIC load balancer:
+
+\begin{verbatim}
+# Run 100 requests through load balancer
+for i in {1..100}; do
+  curl --http3 -w "%{time_total}\n" -o /dev/null -s \
+    https://192.168.122.10:9443
+done > lb_times.txt
+
+# Calculate statistics
+awk '{sum+=$1; count++; times[count]=$1} END {
+  asort(times);
+  print "Average: " sum/count*1000 " ms";
+  print "Median: " times[int(count/2)]*1000 " ms";
+  print "Min: " times[1]*1000 " ms";
+  print "Max: " times[count]*1000 " ms";
+  print "95th: " times[int(count*0.95)]*1000 " ms";
+  print "99th: " times[int(count*0.99)]*1000 " ms"
+}' lb_times.txt
+\end{verbatim}
+
+\subsection*{A.4 Concurrent Client Testing}
+
+Test system behavior under different load conditions:
+
+\begin{verbatim}
+# Test with 5 concurrent clients
+for i in {1..20}; do
+  (for j in {1..5}; do
+    curl --http3 -w "%{time_total}\n" -o /dev/null -s \
+      https://192.168.122.10:9443 &
+  done
+  wait) &
+done | tee concurrent_5.txt
+
+# Test with 10 concurrent clients
+for i in {1..20}; do
+  (for j in {1..10}; do
+    curl --http3 -w "%{time_total}\n" -o /dev/null -s \
+      https://192.168.122.10:9443 &
+  done
+  wait) &
+done | tee concurrent_10.txt
+
+# Calculate averages
+for file in concurrent_*.txt; do
+  echo "File: $file"
+  awk '{sum+=$1; count++} END {
+    print "Average: " sum/count*1000 " ms"
+  }' $file
+done
+\end{verbatim}
+
+\subsection*{A.5 Load Distribution Verification}
+
+Verify that requests are distributed evenly across backend servers:
+
+\begin{verbatim}
+# Send 30 requests and observe distribution
+for i in {1..30}; do
+  curl --http3 -s https://192.168.122.10:9443 | \
+    grep -oE 'Backend [0-9]|192.168.122.[0-9]+'
+done | sort | uniq -c
+\end{verbatim}
+
+Expected output showing roughly equal distribution:
+\begin{verbatim}
+  10 Backend 1
+  10 Backend 2
+  10 Backend 3
+\end{verbatim}
+
+\subsection*{A.6 Wireshark Packet Capture}
+
+\subsubsection*{Starting Wireshark:}
+
+\begin{verbatim}
+# On load balancer VM
+sudo wireshark
+\end{verbatim}
+
+\subsubsection*{Useful Wireshark Filters:}
+
+\begin{verbatim}
+quic                              # All QUIC traffic
+quic.handshake                    # QUIC handshake packets
+udp.port == 9443                  # Traffic to load balancer
+quic && ip.dst == 192.168.122.11  # Traffic to Backend 1
+quic.connection.dcid              # Show Destination Connection IDs
+\end{verbatim}
+
+\subsubsection*{Capturing QUIC Handshake:}
+
+\begin{verbatim}
+# Start capture with filter
+sudo tshark -i eth0 -f "udp port 9443" -w quic-capture.pcapng
+
+# In another terminal, generate traffic
+curl --http3 https://192.168.122.10:9443
+
+# Stop capture (Ctrl+C) and analyze
+wireshark quic-capture.pcapng
+\end{verbatim}
+
+\subsection*{A.7 Health Check Testing}
+
+\subsubsection*{Testing Backend Health Endpoints:}
+
+\begin{verbatim}
+# Test each backend health endpoint
+curl http://192.168.122.11:8000/health
+curl http://192.168.122.12:8000/health
+curl http://192.168.122.13:8000/health
+\end{verbatim}
+
+Expected output:
+\begin{verbatim}
+OK - Backend 1
+OK - Backend 2
+OK - Backend 3
+\end{verbatim}
+
+\subsubsection*{Testing Backend Failure Detection:}
+
+\begin{verbatim}
+# Stop Backend 2 (Kill the process with Ctrl+C)
+
+# Send 10 requests and verify they go to Backend 1 and 3 only
+for i in {1..10}; do
+  curl --http3 -s https://192.168.122.10:9443 | \
+    grep -oE 'Backend [0-9]'
+  sleep 1
+done | sort | uniq -c
+\end{verbatim}
+
+Expected output (no Backend 2):
+\begin{verbatim}
+  5 Backend 1
+  5 Backend 3
+\end{verbatim}
+
+\subsection*{A.8 Verification Commands}
+
+\subsubsection*{Check Services Status:}
+
+\begin{verbatim}
+# Verify all processes are running
+ps aux | grep -E 'main|backend_server'
+
+# Check listening ports
+sudo netstat -tulpn | grep -E '9443|8441|8442|8443'
+
+# Alternative using ss command
+sudo ss -tulpn | grep -E '9443|8441|8442|8443'
+\end{verbatim}
+
+\subsubsection*{Test HTTP/3 Connectivity:}
+
+\begin{verbatim}
+# Test with verbose output
+curl --http3 -v https://192.168.122.10:9443
+
+# Test with timing information
+curl --http3 -w "\ntime_total: %{time_total}s\n" \
+  https://192.168.122.10:9443
+\end{verbatim}
+
+\subsection*{A.9 TLS Certificate Generation}
+
+\begin{verbatim}
+# Install mkcert (if not already installed)
+apt-get install mkcert
+
+# Initialize mkcert
+mkcert -install
+
+# Generate certificates for all hosts
+mkcert localhost 192.168.122.10 192.168.122.11 \
+  192.168.122.12 192.168.122.13
+
+# This creates:
+# localhost+4.pem (certificate)
+# localhost+4-key.pem (private key)
+\end{verbatim}
+
+\subsection*{A.10 Firewall Configuration}
+
+\begin{verbatim}
+# Allow UDP traffic for QUIC protocol
+sudo iptables -A INPUT -p udp --dport 9443 -j ACCEPT
+sudo iptables -A INPUT -p udp --dport 8441:8443 -j ACCEPT
+
+# Save firewall rules
+sudo iptables-save > /etc/iptables/rules.v4
+
+# View current rules
+sudo iptables -L -n -v
+\end{verbatim}
+
+\clearpage

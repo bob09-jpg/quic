@@ -1,0 +1,192 @@
+\section{CONCEPTS AND TECHNOLOGIES}
+
+\subsection{QUIC Protocol}
+
+QUIC (Quick UDP Internet Connections) is a transport protocol developed by Google and standardized by the IETF as RFC 9000 in 2021. Unlike TCP, QUIC runs on UDP and includes built-in TLS 1.3 encryption. The main advantage of QUIC is connection migration—users stay connected even when their IP address changes, like when switching from WiFi to mobile data. QUIC also connects faster than TCP because it combines the connection setup and encryption into one step instead of two separate handshakes. For returning users, QUIC supports 0-RTT, which means they can send data immediately without any handshake delay. Another benefit is that QUIC handles multiple data streams independently, so if one packet gets lost, it doesn't block other streams like it does with TCP. These features make QUIC useful for mobile users and places with unstable networks.
+
+\subsection{HTTP/1, HTTP/2, and HTTP/3}
+
+\subsubsection{HTTP/1.1}
+
+HTTP/1.1 came out in 1997 and runs on TCP. It handles one request at a time per connection. When a webpage needs multiple files, the browser must open several TCP connections. Each connection requires a handshake and TLS setup, which takes time. HTTP/1.1 also repeats the same headers with every request. Many websites still use it because it's simple.
+
+\subsubsection{HTTP/2}
+
+HTTP/2 (2015) improved HTTP/1.1 by adding multiplexing—multiple requests can share one connection. It uses binary format and compresses headers to save bandwidth. However, it still has TCP's blocking problem—if one packet is lost, everything waits. Many modern websites use HTTP/2.
+
+\subsubsection{HTTP/3}
+
+HTTP/3 (2022) runs on QUIC instead of TCP. It fixes the blocking problem because streams work independently. It connects faster with one handshake, supports 0-RTT for returning users, and keeps connections alive when switching networks. Sites like Google and Facebook use HTTP/3. This project implements HTTP/3 with load balancing.
+
+\subsubsection{Protocol Upgrade from HTTP/2 to HTTP/3}
+
+When a client first connects to a server that supports HTTP/3, the server advertises this capability through the Alt-Svc (Alternative Service) header. Figure \ref{fig:http2-altsvc} shows a curl request where the server responds with HTTP/2 but includes the alt-svc header indicating HTTP/3 availability.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.0\textwidth]{img/http2-altsvc.png}
+\caption{HTTP/2 Response with Alt-Svc Header Advertising HTTP/3 Support}
+\label{fig:http2-altsvc}
+\end{figure}
+\vspace{1cm}
+
+The alt-svc header \texttt{h3=":9443"; ma=86400} tells the client that HTTP/3 (h3) is available on port 9443, and this information is valid for 86400 seconds (24 hours). After receiving this header, the client can choose to upgrade to HTTP/3 for subsequent requests, benefiting from faster connection times and better performance.
+
+\subsection{TCP Handshake vs QUIC Handshake}
+
+TCP and QUIC establish connections differently, which affects connection speed.
+
+\subsubsection{TCP Handshake}
+
+TCP needs a three-way handshake: the client sends SYN, the server replies with SYN-ACK, and the client sends ACK. This takes one round trip. Then a separate TLS handshake adds 1-2 more round trips for encryption. In total, TCP+TLS needs 2-3 round trips before sending any data. On slow networks, this can take 100-300ms.
+
+Figure \ref{fig:tcp-handshake} shows a Wireshark capture of the TCP handshake process. Packets 2836-2839 show the TCP three-way handshake (SYN, SYN-ACK, ACK), followed by packets 2840-2849 showing the TLS handshake. This demonstrates the sequential nature of TCP+TLS, where connection establishment and encryption happen in separate phases.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=1.0\textwidth]{img/tcp-handshake.png}
+\caption{TCP + TLS Handshake captured in Wireshark showing separate transport and encryption phases}
+\label{fig:tcp-handshake}
+\end{figure}
+\vspace{1cm}
+
+\subsubsection{QUIC Handshake}
+
+QUIC combines connection setup and encryption into one round trip. The client and server exchange parameters and keys together. For first-time connections, this takes one round trip. For returning users, QUIC's 0-RTT lets them send data immediately without any handshake. This makes QUIC 1-2 round trips faster than TCP+TLS.
+
+Figure \ref{fig:quic-handshake} shows a Wireshark capture of the QUIC handshake. Packets 746-753 show the complete handshake process where connection establishment and encryption happen simultaneously in a single phase. The Initial packets contain both connection parameters and cryptographic handshake data, completing in just one round trip.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=1.0\textwidth]{img/quic-handshake.png}
+\caption{QUIC Handshake captured in Wireshark showing combined connection and encryption in one phase}
+\label{fig:quic-handshake}
+\end{figure}
+\vspace{1cm}
+
+\subsubsection{Comparison}
+
+Table \ref{tab:handshake-comparison} summarizes the key differences between TCP+TLS and QUIC handshakes observed in the Wireshark captures.
+
+\begin{table}[H]
+\centering
+\caption{TCP vs QUIC Handshake Comparison}
+\label{tab:handshake-comparison}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{|p{5cm}|p{4cm}|p{4cm}|}
+\hline
+\textbf{Feature} & \textbf{TCP + TLS} & \textbf{QUIC} \\
+\hline
+Transport handshake & 1 RTT (3-way) & Combined \\
+\hline
+Encryption handshake & 1-2 RTT (separate) & Combined \\
+\hline
+Total for new connection & 2-3 RTT & 1 RTT \\
+\hline
+Returning user (0-RTT) & Not supported & 0 RTT \\
+\hline
+Time on 50ms network & 100-150ms & 50ms (0ms if 0-RTT) \\
+\hline
+Handshake phases & 2 (sequential) & 1 (combined) \\
+\hline
+Protocol used & TCP + TLS 1.3 & QUIC (UDP + TLS 1.3) \\
+\hline
+\end{tabular}
+\end{table}
+\vspace{1cm}
+
+Figure \ref{fig:tcp-quic-comparison} illustrates the difference in handshake flow between TCP+TLS and QUIC. The TCP+TLS side shows separate handshake and data phases, while QUIC combines these into a single phase, reducing connection establishment time.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.0\textwidth]{img/tcp-quic-comparison.png}
+\caption{Visual Comparison of TCP+TLS vs QUIC Handshake Flow}
+\label{fig:tcp-quic-comparison}
+\end{figure}
+\vspace{1cm}
+
+\subsection{TLS/SSL}
+
+TLS (Transport Layer Security) is a protocol that encrypts internet traffic to keep it secure. SSL (Secure Sockets Layer) was the older version from the 1990s, but it had security problems, so TLS replaced it. The latest version is TLS 1.3, released in 2018. When you see "https://" in a website URL, that means TLS is protecting your connection.
+
+TLS does three important things: it encrypts data so nobody can read it, verifies you're talking to the real server and not a fake one, and prevents anyone from changing the data. This is why online banking and shopping need TLS.
+
+In TLS 1.2, the handshake takes two round trips. The client and server exchange messages to agree on encryption methods and verify certificates. TLS 1.3 is faster—it only needs one round trip. For returning users, TLS 1.3 can send data immediately with 0-RTT.
+
+TCP and QUIC both use TLS, but differently. TCP does the TCP handshake first, then the TLS handshake separately (2-3 round trips total). QUIC combines everything into one handshake (1 round trip). This is why QUIC connects faster.
+
+\subsection{What is Load Balancer}
+
+A load balancer distributes incoming traffic across multiple servers. When many users visit a website at the same time, one server can get overwhelmed and become slow or crash. The load balancer solves this by spreading the requests among several servers. This way, no single server gets too much work.
+
+Load balancers work at different network layers. Layer 4 load balancers look at IP addresses and ports to route traffic. They're fast because they don't inspect the actual content. Layer 7 load balancers can read the full request and make smarter routing decisions based on URLs or cookies, but this takes more processing power.
+
+There are several ways load balancers decide which server gets the next request. Round-robin sends requests to each server in turn. Least connections picks the server handling the fewest active connections. Some load balancers check server health and stop sending traffic to servers that aren't responding properly.
+
+Companies use load balancers to handle growth and prevent downtime. If one server fails, the load balancer redirects traffic to the healthy servers. Users don't notice the problem because their requests still get answered. Load balancers also make it easier to add more servers when traffic increases.
+
+\subsection{QUIC Load Balancer}
+
+QUIC load balancing is more complicated than traditional load balancing. With TCP, load balancers can track connections using IP addresses and ports. With QUIC, the connection uses a Connection ID instead. When a client changes networks (like switching from WiFi to mobile data), the IP address changes but the Connection ID stays the same. The load balancer needs to keep sending packets to the same backend server.
+
+The IETF created a standard called QUIC-LB (draft-ietf-quic-load-balancers) to solve this problem. The load balancer encodes the backend server information directly inside the Connection ID. When a packet arrives, the load balancer reads the Connection ID and knows exactly which server should handle it. No need to store connection state or lookup tables.
+
+There are two main methods in QUIC-LB: Plaintext CID and Encrypted CID. Plaintext puts the server ID directly in the Connection ID where anyone can see it. Encrypted CID hides the server ID using encryption, which is more secure. Both methods let the load balancer route packets quickly without remembering previous connections.
+
+\subsubsection{Plaintext Connection ID Method (This Project)}
+
+This project implements the plaintext algorithm for Connection ID encoding. In this method, the server ID is directly embedded in the Connection ID without encryption. While this is less secure than encrypted methods, it has several advantages for development and testing:
+
+\begin{itemize}
+\item \textbf{Simplicity}: Easy to implement and debug during development
+\item \textbf{Performance}: No encryption overhead, fastest routing possible
+\item \textbf{Transparency}: Connection IDs can be inspected in Wireshark for verification
+\item \textbf{Sufficient for Testing}: Adequate for proof-of-concept and local testing environments
+\end{itemize}
+
+The plaintext Connection ID structure consists of:
+\begin{enumerate}
+\item \textbf{First Byte}: Configuration rotation bits (3 bits) + length information (5 bits)
+\item \textbf{Server ID}: 2 bytes identifying which backend server (0x0001, 0x0002, 0x0003)
+\item \textbf{Nonce}: Random bytes filling the rest of the Connection ID for uniqueness
+\end{enumerate}
+
+For example, a Connection ID for Backend 2 might look like: \texttt{0x21 00 02 A5 B2 C7 D8 E9}, where \texttt{00 02} clearly identifies Backend 2.
+
+\subsubsection{Encrypted Connection ID Method (QUIC-LB Standard)}
+
+The QUIC-LB specification also defines encrypted Connection ID methods for production environments where security is critical. These methods use AES encryption (either stream cipher or block cipher modes) to hide the server ID from network observers. While our implementation focuses on the plaintext method for simplicity, production systems should consider encrypted methods to prevent potential security issues.
+
+QUIC load balancing has benefits for mobile users. When someone moves between networks, their connection doesn't break. The packets keep flowing to the same backend server using the Connection ID. This is different from TCP load balancing where changing IP addresses usually means starting a new connection.
+
+This project implements a QUIC load balancer following the IETF standard. It handles HTTP/3 traffic and uses Connection ID encoding to route requests to backend servers. The system supports connection migration and maintains session persistence even when clients switch networks.
+
+\subsection{QUIC-GO}
+
+QUIC-GO is an open-source library for building QUIC applications using the Go programming language. It follows the IETF QUIC specifications and is widely used by developers. The library is actively maintained and has good documentation.
+
+The main benefit of QUIC-GO is that it handles all the complicated protocol details automatically. Developers don't need to worry about packet encryption, connection management, or stream handling. The library also includes built-in HTTP/3 support for building web servers. Go language is good for network programming because it handles many connections at the same time efficiently.
+
+This project uses QUIC-GO for both the load balancer and backend servers. It provides reliable HTTP/3 functionality and follows the QUIC standards correctly. Using an established library makes the code easier to maintain.
+
+\subsection{Tools Used to Implement QUIC Load Balancer}
+
+This project uses several tools to build and run the QUIC load balancer system:
+
+\begin{itemize}
+\item \textbf{Go 1.23+}: Main programming language for the load balancer and backend servers. Go handles network programming efficiently and compiles fast.
+
+\item \textbf{QUIC-GO Library}: Open-source library that implements QUIC protocol and HTTP/3. Handles packet encryption, connection management, and stream multiplexing automatically.
+
+\item \textbf{Docker and Docker Compose}: Package the application into containers with all dependencies. Docker Compose manages multiple containers (load balancer and three backend servers) at once.
+
+\item \textbf{Git and GitHub}: Version control system for tracking code changes and collaboration throughout development.
+
+\item \textbf{Wireshark}: Network packet analyzer for capturing and examining QUIC traffic. Shows handshakes, Connection IDs, and packet flow between clients and servers.
+
+\item \textbf{mkcert}: Generates trusted SSL/TLS certificates for local testing. QUIC requires encryption, and mkcert creates certificates without browser warnings.
+
+\item \textbf{curl}: Command-line tool for testing HTTP/3 connections to the load balancer and generating traffic for testing.
+
+\item \textbf{libvirt/KVM}: Virtualization platform for running multiple virtual machines. The project uses 4 VMs: one load balancer and three backend servers.
+\end{itemize}

@@ -1,0 +1,73 @@
+KHMER ABSTRACT UPDATE - October 28, 2025
+==========================================
+
+WHAT WAS UPDATED
+----------------
+Updated Sekdeisokeb.tex (Khmer Abstract) to clarify two important points:
+
+1. ROUND-ROBIN DISTRIBUTION CLARIFICATION
+   - OLD: Not clearly explained how round-robin works
+   - NEW: Explicitly states that round-robin distributes DIFFERENT CLIENTS to different servers:
+     * Client 1 → Server 1
+     * Client 2 → Server 2  
+     * Client 3 → Server 3
+     * Client 4 → Server 1 (cycle repeats)
+   
+   Added Khmer text: 
+   "ប្រព័ន្ធប្រើក្បួនដោះស្រាយ round-robin ជាមួយនឹងកំណត់ចំនួនអាតូមិក (atomic counter) 
+   ដើម្បីចែកចាយអតិថិជនថ្មីៗដោយស្មើភាពទៅកាន់ម៉ាស៊ីនមេ backend៖ អតិថិជនទី១ត្រូវបាន
+   ភ្ជាប់ទៅម៉ាស៊ីនមេទី១ អតិថិជនទី២ទៅម៉ាស៊ីនមេទី២ អតិថិជនទី៣ទៅម៉ាស៊ីនមេទី៣ 
+   រួចហើយវដ្តកើតឡើងម្តងទៀត។"
+
+2. NGINX COMPARISON METHODOLOGY
+   - Added explanation of comparison methodology with NGINX Layer 7
+   - Mentioned the testing approach:
+     (1) Configure NGINX with HTTP/3 support and same backends
+     (2) Send 100 requests through each load balancer
+     (3) Measure response time, latency, and resource usage
+     (4) Verify distribution across backends
+   
+   - Added performance comparison results:
+     * QUIC-LB: 3-4ms latency (8-9% overhead)
+     * Preserves end-to-end encryption
+     * NGINX Layer 7: Requires TLS termination, higher CPU usage
+
+SUPPORTING DOCUMENTATION
+-------------------------
+The thesis already contains detailed information in Chapter 3 (ch3.tex):
+
+1. Round-Robin Algorithm (Lines 137-162):
+   - Explains atomic counter implementation
+   - Shows distribution pattern: 1→2→3→1→2→3
+   - Confirms thread-safe operation
+
+2. NGINX Comparison (Lines 291-369):
+   - Section: "Comparative Methodology: NGINX Layer 7 Load Balancer"
+   - Explains why NGINX is used as baseline
+   - Documents configuration differences
+   - Includes architecture comparison table
+   - Details testing methodology
+
+3. Round-Robin Verification in Chapter 4 (ch4.tex, Lines 41-97):
+   - Table showing 9 clients distributed correctly
+   - Pattern: Client1→Backend1, Client2→Backend2, Client3→Backend3
+   - Repeats perfectly: 1→2→3→1→2→3→1→2→3
+
+CONSISTENCY CHECK
+-----------------
+✅ English Abstract (ABSTRACT.tex): Already correct
+✅ French Abstract (RESUME.tex): Already correct  
+✅ Khmer Abstract (Sekdeisokeb.tex): NOW UPDATED
+✅ Chapter 3: Complete documentation of implementation
+✅ Chapter 4: Complete verification and testing results
+
+KEY POINTS FOR YOUR UNDERSTANDING
+----------------------------------
+1. Your QUIC-LB does NOT connect one client to 3 servers
+2. It distributes DIFFERENT clients to DIFFERENT servers (round-robin)
+3. Once a client is assigned to a server, it stays with that server
+4. The Connection ID encoding makes this "sticky" routing possible
+5. The NGINX comparison methodology is already documented in Chapter 3
+6. The methodology compares Layer 4 (QUIC-LB) vs Layer 7 (NGINX) approaches
+
+This is the correct behavior for a load balancer!

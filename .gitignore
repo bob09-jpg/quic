@@ -1,0 +1,96 @@
+# Binaries
+quic-server
+quic-moodle
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary
+*.test
+
+# Output of the go coverage tool
+*.out
+
+# Go workspace file
+go.work
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+app.log
+
+# Docker volumes data (if using local volumes)
+prometheus_data/
+grafana_data/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+.idea/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+# LaTeX auxiliary files
+*.aux
+*.bcf
+*.lof
+*.lot
+*.out
+*.toc
+*.synctex.gz
+*.run.xml
+*.fls
+*.fdb_latexmk
+*.log
+*.bbl
+*.blg
+
+# Keep only final PDFs, ignore intermediate files
+THESIS_BACHELOR.*
+!THESIS_BACHELOR.tex
+!THESIS_BACHELOR.pdf
+THESIS_COMBINED.*
+!THESIS_COMBINED.tex
+!THESIS_COMBINED.pdf
+THESIS_NEW.*
+!THESIS_NEW.tex
+!THESIS_NEW.pdf
+ehthumbs.db
+Thumbs.db
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+
+# Certificate backups (keep the main ones)
+*.pem.backup
+*.key.backup
+
+# Build artifacts
+dist/
+build/
+# Documentation files (local use only)
+4VM-STARTUP-GUIDE.md
+TEACHER_MKCERT_METHOD.md

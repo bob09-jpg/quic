@@ -1,0 +1,25 @@
+\thispagestyle{empty}
+\begin{center}
+{\large\bfseries RÉSUMÉ}
+\end{center}
+\addcontentsline{toc}{section}{RÉSUMÉ}
+
+Ce mémoire présente la mise en œuvre d'un équilibreur de charge de couche 4 pour le protocole QUIC, avec prise en charge de la migration de connexion. QUIC (Quick UDP Internet Connections) et HTTP/3 sont des protocoles web modernes qui améliorent la rapidité et la sécurité par rapport aux protocoles TCP traditionnels. Cependant, l'équilibrage de charge du trafic QUIC est difficile car le protocole utilise le chiffrement et permet la migration de connexion entre réseaux.
+
+Les équilibreurs de charge classiques comme NGINX fonctionnent en couche 7 et doivent déchiffrer le trafic pour router les requêtes. Cela ajoute de la latence, casse le chiffrement de bout en bout et empêche la migration de connexion de fonctionner correctement. Un équilibreur de charge de couche 4 résout ces problèmes en routant les paquets sans déchiffrement.
+
+Ce projet implémente un équilibreur de charge QUIC selon la spécification IETF QUIC-LB Draft 20. L'équilibreur utilise l'encodage du Connection ID pour un routage sans état. Chaque Connection ID contient un identifiant de serveur qui indique à l'équilibreur de charge vers quel serveur backend router le paquet. L'équilibreur lit cet identifiant et transfère les paquets sans garder d'état de connexion ni déchiffrer le trafic.
+
+Le système utilise un algorithme round-robin avec compteur atomique pour distribuer les nouvelles connexions clients de manière équitable entre les serveurs backend. Le premier client est assigné au serveur 1, le deuxième client au serveur 2, le troisième client au serveur 3, puis le cycle recommence. Cette distribution équitable assure une répartition optimale de la charge entre tous les serveurs disponibles.
+
+Le système utilise le langage Go avec la bibliothèque quic-go. L'environnement de test comprend 4 machines virtuelles : un équilibreur de charge et trois serveurs backend HTTP/3. L'implémentation fonctionne avec les navigateurs web standards et les outils en ligne de commande.
+
+Pour évaluer les performances, j'ai comparé l'implémentation QUIC-LB avec NGINX, un équilibreur de charge de couche 7 standard de l'industrie. Les tests montrent que QUIC-LB offre une latence 17,6\% inférieure à NGINX (41,4 ms contre 48,7 ms), une utilisation de CPU 57\% plus faible, et une utilisation de mémoire 62,5\% plus faible. L'avantage principal est que QUIC-LB préserve le chiffrement de bout en bout et supporte la migration de connexion, tandis que NGINX doit terminer et ré-établir le chiffrement TLS.
+
+L'analyse Wireshark confirme le bon encodage du Connection ID et le routage sans état. Le système prend en charge la migration de connexion, permettant aux clients de garder leur session en changeant de réseau. La surcharge introduite par l'équilibreur n'est que de 3 à 4 millisecondes par rapport à un accès direct.
+
+Ce travail montre que l'équilibrage de charge stateless de couche 4 pour QUIC est pratique, efficace et supérieur à l'approche traditionnelle de couche 7 pour un déploiement QUIC/HTTP/3.
+
+\textbf{Mots-clés:} QUIC, HTTP/3, Équilibrage de charge, Migration de connexion, QUIC-LB Draft 20, Routage sans état, Round-robin, NGINX
+
+\clearpage

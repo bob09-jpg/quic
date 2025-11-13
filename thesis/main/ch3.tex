@@ -1,0 +1,316 @@
+\section{IMPLEMENTATION}
+
+This chapter explains how the QUIC load balancer was implemented step by step. We will discuss the system architecture, implementation workflow, and how the load balancer routes traffic using Connection ID encoding.
+
+\subsection{System Architecture}
+
+The system consists of multiple clients connecting through the Internet to a QUIC load balancer, which distributes traffic across multiple backend servers. Figure \ref{fig:system-overview} shows the high-level architecture.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.0\textwidth]{img/system-overview.png}
+\caption{QUIC Load Balancer System Overview}
+\label{fig:system-overview}
+\end{figure}
+\vspace{1cm}
+
+The architecture includes three main components:
+
+\begin{enumerate}
+\item \textbf{Clients}: Multiple clients send HTTP/3 requests over the Internet
+\item \textbf{QUIC Load Balancer}: Central component that receives all client traffic and distributes it to backend servers (192.168.122.10:9443)
+\item \textbf{Backend Servers}: Three HTTP/3 servers that handle the actual requests:
+\begin{itemize}
+    \item Backend 1: 192.168.122.11:8441 (Server ID: 0x01)
+    \item Backend 2: 192.168.122.12:8442 (Server ID: 0x02)
+    \item Backend 3: 192.168.122.13:8443 (Server ID: 0x03)
+\end{itemize}
+\end{enumerate}
+
+All communication uses HTTP/3 protocol over QUIC, which runs on UDP. This means both client-to-load-balancer and load-balancer-to-backend connections use QUIC protocol.
+
+\subsection{Implementation Workflow}
+
+The implementation was done in five main steps, from setting up the environment to deploying the complete system.
+
+\subsubsection{Step 1: Environment Setup}
+
+First, we prepared the development environment:
+
+\begin{itemize}
+\item Installed Go programming language version 1.23+
+\item Created 4 virtual machines using libvirt/KVM virtualization
+\item Configured network connectivity between VMs using bridge interface
+\item Generated TLS certificates using mkcert tool for QUIC encryption
+\item All VMs can communicate through the 192.168.122.0/24 network
+\end{itemize}
+
+Figure \ref{fig:lb-startup-config} shows the complete startup configuration for the load balancer, including TLS certificate paths and backend server URL configuration.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.0\textwidth]{img/lb-startup-config.png}
+\caption{Load Balancer Startup Configuration and Commands}
+\label{fig:lb-startup-config}
+\end{figure}
+\vspace{1cm}
+
+The configuration specifies the TLS certificate file paths and the HTTPS URLs for all three backend servers. The load balancer is built using Go's build command and started with environment variables that define the backend endpoints.
+
+\subsubsection{Step 2: Installing QUIC-GO Library}
+
+We used the QUIC-GO library, which is an open-source implementation of QUIC protocol in Go language. QUIC-GO provides the necessary functions to create HTTP/3 servers and clients, handle QUIC connections, and manage Connection IDs.
+
+\subsubsection{Step 3: Implementing Backend Servers}
+
+Each backend server runs an HTTP/3 server using QUIC-GO. The backend creates an HTTP handler that responds to client requests, configures an HTTP/3 server with the appropriate port, and starts the server with TLS certificates for encryption.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.0\textwidth]{img/backend-server-code.png}
+\caption{Backend Server Implementation Code}
+\label{fig:backend-server-code}
+\end{figure}
+\vspace{1cm}
+
+We deployed three identical backend servers on different ports (8441, 8442, 8443).
+
+\subsubsection{Step 3.1: Running All Backend Servers}
+
+After deploying the backend servers, all three instances run simultaneously on their respective virtual machines. Figure \ref{fig:backends-running} shows the console output from all three backend servers running concurrently, handling HTTP/3 requests and performing health checks.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.0\textwidth]{img/backends-running.png}
+\caption{All Three Backend Servers Running with HTTP/3 Support}
+\label{fig:backends-running}
+\end{figure}
+\vspace{1cm}
+
+Each backend server logs incoming requests showing the protocol (HTTP/3), request method (GET/POST), and the endpoint being accessed. The logs also show periodic health check probes from the load balancer, verifying that each backend is operational and ready to serve traffic.
+
+\subsubsection{Step 4: Implementing QUIC-LB Connection ID Encoding}
+
+The core feature of QUIC load balancing is encoding the backend server ID into the QUIC Connection ID. We implemented the plaintext algorithm from IETF QUIC-LB draft standard.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.0\textwidth]{img/cid-config-structure.png}
+\caption{QUIC-LB Configuration Structure and Initialization}
+\label{fig:cid-config-structure}
+\end{figure}
+\vspace{1cm}
+
+The encoding function creates a Connection ID with three parts: configuration bits, server ID, and random nonce. The configuration includes a 3-bit rotation identifier, server ID length of 2 bytes, and total Connection ID length of 8 bytes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.0\textwidth]{img/cid-encoding-function.png}
+\caption{Connection ID Encoding Function Implementation}
+\label{fig:cid-encoding-function}
+\end{figure}
+\vspace{1cm}
+
+The Connection ID structure is 8 bytes:
+\begin{itemize}
+\item Byte 0: Configuration bits (3 bits) + Length info (5 bits)
+\item Bytes 1-2: Server ID (0x0001, 0x0002, or 0x0003)
+\item Bytes 3-7: Random nonce (5 bytes)
+\end{itemize}
+
+Example: If backend 2 is selected, the CID might be \texttt{0x21 00 02 A5 B2 C7 D8 E9}
+
+\subsubsection{Step 5: Implementing the Load Balancer}
+
+The load balancer has two main functions: selecting a backend for new connections and decoding Connection IDs to route existing connections.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.0\textwidth]{img/load-balancer-main.png}
+\caption{Load Balancer Main Implementation}
+\label{fig:load-balancer-main}
+\end{figure}
+\vspace{1cm}
+
+The implementation initializes the QUIC-LB configuration with plaintext algorithm, creates a list of backend servers with their URLs, sets up an HTTP handler with reverse proxy functionality, and configures HTTP/3 transport for communication with backends. The load balancer uses a \textbf{round-robin algorithm} to distribute new client connections evenly across backend servers and forwards requests using Go's reverse proxy with HTTP/3 transport.
+
+\subsubsection{Round-Robin Backend Selection Algorithm}
+
+The load balancer implements a thread-safe round-robin algorithm to ensure even distribution of client connections across all healthy backend servers. This algorithm is critical for load balancing because it determines which backend server handles each new client connection.
+
+The round-robin implementation uses an \textbf{atomic counter} to track the next backend server in rotation. When a new client connects, the load balancer:
+
+\begin{enumerate}
+\item Identifies all healthy backend servers through health checks
+\item Increments an atomic counter to get the next index
+\item Selects the backend at that index (wrapping around to zero after reaching the last backend)
+\item Assigns the client to that backend server
+\end{enumerate}
+
+This ensures a predictable distribution pattern:
+\begin{itemize}
+\item \textbf{First client} connects → Assigned to Backend 1 (192.168.122.11)
+\item \textbf{Second client} connects → Assigned to Backend 2 (192.168.122.12)
+\item \textbf{Third client} connects → Assigned to Backend 3 (192.168.122.13)
+\item \textbf{Fourth client} connects → Assigned to Backend 1 (cycle repeats)
+\item \textbf{Fifth client} connects → Assigned to Backend 2
+\item \textbf{Sixth client} connects → Assigned to Backend 3
+\end{itemize}
+
+The atomic counter operation (\texttt{atomic.AddUint64}) ensures thread safety when multiple clients connect simultaneously. The modulo operation (\texttt{\% number\_of\_backends}) ensures the index wraps around correctly when reaching the end of the backend list.
+
+Once a backend is selected for a client, that backend encodes its Server ID into the QUIC Connection ID. All subsequent packets from that client contain this encoded Connection ID, enabling stateless routing without consulting the round-robin algorithm again. This combination of initial round-robin selection and subsequent Connection ID-based routing achieves both even load distribution and stateless packet forwarding.
+
+\subsection{Load Balancer Workflow}
+
+Figure \ref{fig:detailed-workflow} shows the complete packet flow of how the QUIC load balancer works.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.0\textwidth]{img/detailed-workflow.png}
+\caption{QUIC Load Balancer Detailed Workflow with Connection ID Encoding}
+\label{fig:detailed-workflow}
+\end{figure}
+\vspace{1cm}
+
+The workflow has four main steps:
+
+\subsubsection{Step 1: Configuration}
+
+Before any traffic flows, the load balancer shares configuration information with backend servers:
+
+\begin{itemize}
+\item Server ID length is 2 bytes
+\item Each backend has a unique Server ID:
+\begin{itemize}
+    \item Backend 1: 0x0001
+    \item Backend 2: 0x0002
+    \item Backend 3: 0x0003
+\end{itemize}
+\item Connection ID length is 8 bytes total
+\end{itemize}
+
+\subsubsection{Step 2: Initial Client Request}
+
+When a client first connects:
+
+\begin{enumerate}
+\item Client sends QUIC Initial packet to load balancer (2001:db8::443)
+\item Packet contains:
+\begin{itemize}
+    \item DCID: random (client-generated Destination Connection ID)
+    \item SCID: ClientID (client's Source Connection ID)
+\end{itemize}
+\item Load balancer receives the packet
+\item Load balancer selects a backend using round-robin algorithm
+\item Load balancer forwards packet to selected backend (example: 2001:db8:1000::443)
+\end{enumerate}
+
+\subsubsection{Step 3: Backend Response with Encoded Connection ID}
+
+The backend server generates a response with an encoded Connection ID:
+
+\begin{enumerate}
+\item Backend generates Connection ID that contains its Server ID
+\item Example: SCID: \texttt{001234abcdefabcd} where \texttt{1234} is the Server ID
+\item Backend sends response to load balancer
+\item Load balancer forwards response to client
+\item Client receives response with the encoded Connection ID
+\end{enumerate}
+
+The client stores this Connection ID and will use it for all future packets. The client does not know that the Connection ID contains routing information - it is transparent.
+
+\subsubsection{Step 4: Subsequent Requests (Stateless Routing)}
+
+For all future packets from the same client:
+
+\begin{enumerate}
+\item Client sends packets with DCID: \texttt{001234abcdefabcd} (using the server's SCID)
+\item Load balancer receives the packet
+\item Load balancer decodes the Connection ID to extract Server ID (\texttt{0x1234})
+\item Load balancer routes packet directly to the correct backend
+\item No connection state table needed - routing information is in the Connection ID itself
+\end{enumerate}
+
+This is the key advantage of QUIC-LB: the load balancer does not need to maintain a connection state table. It simply reads the Server ID from the Connection ID and forwards packets to the correct backend.
+
+\subsection{Connection ID Decoding}
+
+To route packets, the load balancer must decode the Connection ID. The decoding function extracts the server ID bytes from the Connection ID (bytes 1-2) and converts them to a backend ID number. The routing function then uses this backend ID to find the corresponding backend server and forward the packet accordingly.
+
+\subsection{Health Checking}
+
+The load balancer monitors backend health to avoid sending requests to failed servers. A health check routine runs every 10 seconds, attempting to connect to each backend server. If a backend fails to respond or returns an error, it is marked as unhealthy and temporarily removed from the rotation. When the backend recovers, it is automatically added back to the active pool.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.0\textwidth]{img/health-check-code.png}
+\caption{Health Check Implementation}
+\label{fig:health-check-code}
+\end{figure}
+\vspace{1cm}
+
+\subsection{Testing the Implementation}
+
+After implementation, we tested the system to verify it works correctly.
+
+\subsubsection{Load Distribution Test}
+
+We sent 100 requests to verify round-robin distribution. The requests were distributed evenly across all three backends, with Backend 1 receiving 33 requests, Backend 2 receiving 34 requests, and Backend 3 receiving 33 requests.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.0\textwidth]{img/load-distribution-test.png}
+\caption{Load Distribution Test Results}
+\label{fig:load-distribution-test}
+\end{figure}
+\vspace{1cm}
+
+\subsubsection{Connection ID Verification}
+
+We used Wireshark to capture QUIC packets and verify the Connection ID encoding:
+
+\begin{enumerate}
+\item Started Wireshark on the load balancer VM
+\item Sent test requests from a client
+\item Filtered for QUIC packets
+\item Verified that Connection IDs contained the correct Server ID bytes
+\item Confirmed that subsequent packets from the same client went to the same backend
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.0\textwidth]{img/wireshark-cid-verification.png}
+\caption{Wireshark Packet Capture Showing Connection ID Encoding}
+\label{fig:wireshark-cid}
+\end{figure}
+\vspace{1cm}
+
+\subsubsection{Health Check Test}
+
+We stopped one backend server to test health checking. The load balancer detected the failure within 10 seconds and stopped routing traffic to it. We then sent 10 test requests, which were distributed only among the remaining healthy backends (Backend 1 and Backend 3).
+
+We stopped one backend server to test health checking. The load balancer detected the failure within 10 seconds and stopped routing traffic to it. We then sent 10 test requests, which were distributed only among the remaining healthy backends (Backend 1 and Backend 3).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.0\textwidth]{img/health-check-test.png}
+\caption{Health Check Test - Backend Failure Detection}
+\label{fig:health-check-test}
+\end{figure}
+\vspace{1cm}
+
+\subsection{Implementation Summary}
+
+The QUIC load balancer was successfully implemented with the following features:
+
+\begin{itemize}
+\item \textbf{HTTP/3 Support}: Both client-to-LB and LB-to-backend use HTTP/3 over QUIC
+\item \textbf{Stateless Routing}: Connection ID encoding eliminates need for connection state tables
+\item \textbf{Round-Robin Distribution}: New connections distributed evenly across backends
+\item \textbf{Health Checking}: Automatic detection and removal of failed backends
+\item \textbf{TLS Encryption}: All traffic encrypted using TLS 1.3 (built into QUIC)
+\item \textbf{Connection Migration}: QUIC protocol supports clients changing IP addresses
+\end{itemize}
+
+The implementation follows the IETF QUIC-LB draft standard for load balancing QUIC traffic. The plaintext algorithm was chosen for simplicity and ease of debugging during development.

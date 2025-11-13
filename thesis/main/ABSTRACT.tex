@@ -1,0 +1,25 @@
+\thispagestyle{empty}
+\begin{center}
+{\fontsize{16pt}{19.2pt}\selectfont\bfseries ABSTRACT}
+\end{center}
+\addcontentsline{toc}{section}{ABSTRACT}
+
+This thesis presents the implementation and evaluation of a Layer 4 load balancer for the QUIC protocol based on the IETF QUIC-LB Draft 20 specification. QUIC and HTTP/3 represent the evolution of modern web transport, offering superior performance, security, and efficiency compared to traditional TCP-based protocols. However, load balancing QUIC traffic presents significant challenges due to the protocol's end-to-end encryption, which prevents traditional load balancers from inspecting packet contents for routing decisions.
+
+Traditional Layer 7 load balancers operate at the application layer and must decrypt traffic to route requests. This approach adds latency, increases computational overhead, and breaks the end-to-end encryption that QUIC provides. A Layer 4 load balancer solves these problems by routing packets based on unencrypted header information without decrypting the payload.
+
+This project implements a QUIC load balancer following the IETF QUIC-LB Draft 20 specification. The load balancer uses Connection ID encoding for stateless routing. Each Connection ID contains a server identifier that tells the load balancer which backend server should handle the packet. The load balancer reads this identifier from the packet header and forwards packets without maintaining connection state tables or decrypting the encrypted payload.
+
+The system implements a round-robin algorithm with an atomic counter to distribute new client connections evenly across backend servers. The first client is assigned to server one, the second client to server two, the third client to server three, then the cycle repeats. This fair distribution ensures optimal load sharing across all available servers while maintaining session affinity—once a client is assigned to a backend, all subsequent packets from that client route to the same backend server.
+
+The system is implemented using the Go programming language with the quic-go library. The test environment consists of four virtual machines deployed using libvirt/KVM: one load balancer and three HTTP/3 backend servers running Moodle Learning Management System. The implementation successfully handles HTTP/3 traffic from standard web browsers and command-line tools.
+
+Performance testing demonstrates that the QUIC-LB implementation adds only 3-4 ms of latency (8-9\% overhead) compared to direct backend access. The key advantage is that QUIC-LB preserves end-to-end encryption throughout the entire communication path from client to backend server, unlike Layer 7 load balancers that must terminate and re-establish encryption.
+
+Wireshark packet analysis confirms correct Connection ID encoding and stateless routing behavior. The captured packets show that the load balancer only examines the unencrypted QUIC header while the payload remains fully encrypted. The load balancer successfully distributes different clients to different backend servers using the round-robin algorithm, achieving perfect 33.3\% distribution across three backends.
+
+This work demonstrates that stateless Layer 4 load balancing for QUIC is practical, efficient, and preserves the security and performance benefits of the QUIC protocol for modern HTTP/3 deployment.
+
+\textbf{Keywords:} QUIC, HTTP/3, Layer 4 Load Balancing, QUIC-LB Draft 20, Stateless Routing, Round-Robin, Connection ID, End-to-End Encryption
+
+\clearpage

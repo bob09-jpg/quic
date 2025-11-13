@@ -1,0 +1,193 @@
+\section{INTRODUCTION}
+
+\subsection{Presentation of the Organization}
+
+During my three-month internship at Cybernet Lab, I developed a \textbf{Layer 4 QUIC Load Balancer}. This chapter provides a detailed overview of the host organization, the background context of the project, and the motivation behind adopting modern Internet transport protocols such as QUIC.
+
+\subsubsection{Cybernet Lab Overview}
+
+Cybernet Lab is the cybersecurity and networking laboratory of the \textbf{Institute of Technology of Cambodia (ITC)}. The lab focuses on applied research, training, and innovation in digital security, including phishing detection, network monitoring, and emerging cybersecurity technologies. It also serves as a practical learning environment where students and researchers collaborate on real-world projects related to information security and network systems.
+
+\subsubsection{History of the Organization}
+
+\begin{itemize}
+    \item \textbf{Parent Organization Establishment:} The Institute of Technology of Cambodia (ITC) was officially founded on September 20, 1964, through a collaboration with the Soviet Union. It was initially known as the \textit{Institut Technique Supérieur de l'Amitié Khméro-Soviétique (ITSAKS)}.
+    \item \textbf{Revitalization and Modernization:} After a period of inactivity, the institute was revitalized in 1993 under the joint support of the Royal Government of Cambodia and the French Government, which led to its current form as ITC.
+    \item \textbf{Cybernet Lab Establishment:} Cybernet Lab operates under the \textbf{Graduate School of Engineering (GIC)}, within the Department of Information and Communication Engineering or Computer Science. Its recent establishment reflects the strategic direction of ITC toward specialized research and development in cybersecurity, computer networking, and digital systems.
+\end{itemize}
+
+\subsubsection{Vision, Mission, and Objectives}
+
+\textbf{Vision:}
+\begin{quote}
+To be a leading center for research, innovation, and excellence in cybernetics, networking, and digital systems at ITC and in Cambodia.
+\end{quote}
+
+\textbf{Mission:}
+\begin{itemize}
+    \item Conduct applied research in cybersecurity, network systems, and threat detection.
+    \item Foster partnerships and collaborations with industries and external research institutions.
+    \item Provide students with hands-on learning opportunities in cutting-edge technologies such as machine learning, threat modeling, and network security through practical projects.
+\end{itemize}
+
+\textbf{Objectives:}
+\begin{itemize}
+    \item Develop innovative software and systems, such as automated phishing detection platforms, to address cybersecurity challenges.
+    \item Engage students and researchers in practical, publishable research projects that contribute to technological advancement.
+    \item Organize professional events such as workshops, conferences, and career fairs to bridge the gap between academia and industry.
+\end{itemize}
+
+\subsubsection{Location}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.6\textwidth]{main/Institute_of_Technology_of_Cambodia_logo.png}
+\caption{Logo of the Institute of Technology of Cambodia}
+\end{figure}
+\vspace{1cm}
+
+Cybernet Lab is located on the second floor of Building~B within the Institute of Technology of Cambodia, Phnom Penh. The lab's location is shown in Figure~\ref{fig:map}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=1.0\textwidth]{main/Screenshot 2025-10-24 203438.png}
+\caption{Map of Cybernet Lab at ITC}
+\label{fig:map}
+\end{figure}
+\vspace{1cm}
+
+\noindent
+\textbf{Address:} Russian Federation Blvd., P.O. Box 86, Phnom Penh, Cambodia\\
+\textbf{Map link:} \url{https://maps.app.goo.gl/WdU14rcUU6AV9m8M6?g_st=ipc}\\
+\textbf{Website:} \url{https://cybernetlab.gic.itc.edu.kh/}
+
+\subsubsection{Organizational Structure}
+
+\begin{figure}[htbp]
+\centering
+\tikzstyle{block} = [rectangle, draw, text centered, minimum width=9cm, minimum height=1.2cm]
+\tikzstyle{arrow} = [thick,->,>=stealth]
+
+\begin{tikzpicture}[node distance=2.5cm]
+\node (director) [block] {Dr.Po Kimtho Director of ITC};
+\node (gic) [block, below of=director] {Mr.Lay Heng Head of GIC};
+\node (cybernet) [block, below of=gic] {Dr.Kuy Movsun Head of Cybernet Lab};
+\node (intern) [block, below of=cybernet] {Kunvuth Sereyrith Intern};
+
+\draw [arrow] (director) -- (gic);
+\draw [arrow] (gic) -- (cybernet);
+\draw [arrow] (cybernet) -- (intern);
+\end{tikzpicture}
+
+\caption{Hierarchy of Cybernet Lab}
+\end{figure}
+\vspace{1cm}
+
+\needspace{10\baselineskip}
+\subsection{Project Background}
+
+For many years, TCP has been the standard protocol for Internet communication. However, TCP has limitations in mobile networks where users frequently switch between WiFi and cellular connections. Google developed QUIC to solve these problems, which was later standardized by the IETF as RFC 9000 in 2021. HTTP/3 (RFC 9114, 2022) builds on QUIC as the first version of HTTP that runs on UDP instead of TCP.
+
+The challenge is that traditional load balancers were designed for TCP and work by decrypting HTTPS traffic to read HTTP headers. This approach does not work well with QUIC because it breaks encryption and adds delays. This project implements a Layer 4 QUIC Load Balancer based on the IETF QUIC-LB specification (draft 20) that routes packets by reading the Connection ID field without decrypting traffic. This keeps the benefits of QUIC like faster performance and end-to-end encryption while enabling efficient load balancing across multiple servers.
+
+\needspace{10\baselineskip}
+\subsection{Problem Statement}
+
+In Cambodia, many web servers still rely on older protocols such as HTTP/1.1 and HTTP/2, both of which depend on TCP. Examples include:
+\begin{itemize}
+    \item \texttt{moodle.ccun.edu.kh}, \texttt{itc.edu.kh} – HTTP/1.1
+    \item \texttt{www.evisa.gov.kh}, \texttt{rupp.edu.kh} – HTTP/2
+\end{itemize}
+
+Although HTTP/2 improves on HTTP/1.1 with features such as multiplexing and header compression, it remains constrained by the architectural limitations of TCP, particularly the head-of-line blocking issue.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison between HTTP/1.1, HTTP/2, and HTTP/3}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Feature} & \textbf{HTTP/1.1 (TCP)} & \textbf{HTTP/2 (TCP)} & \textbf{HTTP/3 (QUIC)} \\
+\hline
+Transport Protocol & TCP & TCP & QUIC (UDP-based) \\
+\hline
+Connection Setup & 3-way + TLS handshake & 3-way + TLS & Single handshake \\
+\hline
+Multiplexing & No & Yes (blocked by TCP) & Yes (no HoL blocking) \\
+\hline
+0-RTT Data & No & No & Yes \\
+\hline
+Security Layer & TLS 1.2 (optional) & TLS 1.2/1.3 & Built-in TLS 1.3 \\
+\hline
+Network Resilience & Poor & Moderate & Excellent \\
+\hline
+Load Balancing & Layer 7 (decryption) & Layer 7 (decryption) & Layer 4 (CID-based) \\
+\hline
+\end{tabular}
+\label{tab:http-comparison}
+\end{table}
+
+The main challenge with adopting QUIC and HTTP/3 is that traditional load balancers were designed for TCP-based protocols. These Layer 7 load balancers must decrypt QUIC traffic to inspect HTTP headers for routing decisions, which breaks end-to-end encryption, adds significant latency, and defeats the performance advantages that QUIC provides. The problem is: \textbf{how to efficiently distribute QUIC traffic across multiple backend servers while preserving encryption and maintaining the protocol's performance benefits.}
+
+\needspace{10\baselineskip}
+\subsection{Proposed Solution}
+
+This project proposes the design and implementation of a \textbf{Layer 4 QUIC Load Balancer} based on the IETF QUIC-LB Draft 20 specification, demonstrating efficient load distribution while preserving end-to-end encryption. The main objectives include the following:
+
+\begin{itemize}
+    \item Implementing backend QUIC servers using the \texttt{quic-go} library in Go with custom Connection ID generation.
+    \item Developing a stateless Layer 4 load balancer that routes packets based on Connection ID encoding (plaintext algorithm 0x00).
+    \item Configuring TLS certificates using mkcert for secure HTTP/3 communication.
+    \item Deploying a four-VM architecture (one load balancer and three backend servers) for testing.
+    \item Demonstrating Connection ID-based routing through Wireshark packet analysis.
+    \item Implementing round-robin load distribution with session affinity.
+    \item Measuring performance overhead compared to direct backend access.
+\end{itemize}
+
+Through this implementation, the project demonstrates how QUIC-LB enables efficient load balancing for QUIC traffic (adding only 3-4 ms overhead) while preserving the protocol's key benefits including end-to-end encryption, stateless routing, and minimal performance impact.
+
+\subsection{Action Plan}
+
+To successfully complete this project within the eight-week internship period, the following action plan was established:
+
+\begin{table}[H]
+\centering
+\caption{Action Plan Timeline}
+\begin{tabular}{|l|c|c|c|c|c|c|c|c|}
+\hline
+\textbf{Task / Weeks} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{5} & \textbf{6} & \textbf{7} & \textbf{8} \\
+\hline
+Analyses Requirement & \cellcolor{gray!50} & & & & & & & \\
+\hline
+Research QUIC Protocol & & \cellcolor{gray!50} & & & & & & \\
+\hline
+Research QUIC-LB and Practice & & \cellcolor{gray!50} & \cellcolor{gray!50} & & & & & \\
+\hline
+Research Go and QUIC-GO & & & & & \cellcolor{gray!50} & \cellcolor{gray!50} & & \\
+\hline
+Implementation & & & & \cellcolor{gray!50} & \cellcolor{gray!50} & \cellcolor{gray!50} & \cellcolor{gray!50} & \\
+\hline
+Report & & & & & & & & \cellcolor{gray!50} \\
+\hline
+\end{tabular}
+\end{table}
+
+The action plan outlines six major phases:
+\begin{itemize}
+    \item \textbf{Week 1:} Requirements analysis and project scope definition.
+    \item \textbf{Week 2:} Research QUIC protocol fundamentals and RFC 9000.
+    \item \textbf{Weeks two to three:} Study QUIC-LB specification and practice with packet analysis.
+    \item \textbf{Weeks five to six:} Learn Go programming language and QUIC-GO library.
+    \item \textbf{Weeks four to seven:} Implementation of load balancer and backend servers.
+    \item \textbf{Week 8:} Final testing, performance evaluation, and report writing.
+\end{itemize}
+
+\subsection{Thesis Organization}
+
+This thesis is organized as follows:
+
+\begin{itemize}
+    \item \textbf{Chapter 2: Literature Review} - Overview of QUIC, HTTP/3, load balancing concepts, and QUIC-LB specification.
+    \item \textbf{Chapter 3: Methodology} - System architecture, implementation approach, and deployment procedures.
+    \item \textbf{Chapter 4: Results and Discussion} - Performance measurements, protocol verification, and analysis.
+    \item \textbf{Chapter 5: Conclusions and Recommendations} - Summary of findings and future work directions.
+\end{itemize}

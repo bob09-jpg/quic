@@ -1,0 +1,13 @@
+\thispagestyle{empty}
+\begin{center}
+{\fontsize{16pt}{19.2pt}\selectfont\bfseries RÉSUMÉ}
+\end{center}
+\addcontentsline{toc}{section}{RÉSUMÉ}
+
+Ce mémoire présente la mise en œuvre et l'évaluation d'un équilibreur de charge de couche 4 pour le protocole QUIC basé sur la spécification IETF QUIC-LB Draft 20. Le protocole QUIC (Quick UDP Internet Connections) et HTTP/3 représentent l'évolution du transport web moderne, offrant des performances supérieures au TCP traditionnel. Cependant, les équilibreurs de charge de couche 7 traditionnels (comme NGINX et HAProxy) nécessitent la terminaison du chiffrement TLS, ajoutant une latence significative et réduisant les avantages de performance de QUIC. Pour résoudre ces problèmes, nous avons développé un système utilisant le langage Go et la bibliothèque quic-go qui implémente l'encodage du Connection ID pour le routage sans état. Notre architecture comprend quatre machines virtuelles utilisant la technologie libvirt/KVM: une machine pour l'équilibreur de charge et trois machines pour les serveurs backend HTTP/3. L'équilibreur de charge extrait l'identifiant du serveur depuis le Connection ID (algorithme en texte clair 0x00) et route les paquets UDP de manière sans état vers le serveur backend approprié. Les résultats montrent que notre équilibreur de charge ajoute seulement 3-4 millisecondes de latence (8-9\%) par rapport à l'accès direct, tout en préservant le chiffrement de bout en bout. Le système a été validé avec des navigateurs modernes (Google Chrome) et des outils en ligne de commande (curl), et l'analyse des paquets Wireshark confirme l'implémentation correcte de l'encodage du Connection ID et du routage sans état. Cette approche démontre qu'un équilibreur de charge QUIC de couche 4 sans état est réalisable et efficace pour les déploiements dans le monde réel, offrant un équilibre entre performance et sécurité.
+
+\vspace{0.5cm}
+
+\textbf{Mots-clés:} QUIC, HTTP/3, Équilibrage de charge, quic-go, QUIC-LB Draft 20
+
+\clearpage

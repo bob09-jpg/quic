@@ -1,0 +1,174 @@
+CHAPTER 4 SCREENSHOT GUIDE
+=========================
+
+You need to take the following screenshots and save them in the img/ folder:
+
+1. chrome-http3-clients.png
+   - Open TWO Chrome browser windows side by side
+   - In both, navigate to https://192.168.122.10:9443
+   - Make sure each browser shows the backend server ID in the response
+   - Left browser should show "Backend Server 1" or similar
+   - Right browser should show "Backend Server 2" or similar
+   - Take a screenshot of both browsers together
+   - This proves load distribution to different backends
+
+2. lb-wireshark-cid-routing.png
+   - Run Wireshark on the load balancer VM (192.168.122.10)
+   - Start capture on the network interface
+   - Send requests from Chrome
+   - Filter: quic
+   - Find a packet with "Protected Payload"
+   - Expand: QUIC → QUIC Short Header → Destination Connection ID
+   - Highlight the DCID field showing the bytes (e.g., 21 00 01 a5 b2 c7 d8 e9)
+   - Screenshot should show:
+     * The encrypted packet (Protected Payload)
+     * The visible Connection ID in hexadecimal
+     * The breakdown showing it's encrypted but CID is visible
+   - This proves the LB doesn't decrypt, just reads CID
+
+3. backend-wireshark-comparison.png
+   - Run Wireshark on Backend 1 (192.168.122.11) - capture to file1.pcap
+   - Run Wireshark on Backend 2 (192.168.122.12) - capture to file2.pcap
+   - Send requests from 2 different Chrome clients simultaneously
+   - Open both captures in Wireshark (two windows)
+   - Take a screenshot showing both Wireshark windows side by side
+   - Backend 1 should show packets with Server ID 0x0001
+   - Backend 2 should show packets with Server ID 0x0002
+   - This proves stateless routing - each backend only gets its own packets
+
+4. tls-handshake-flow.png
+   - In Wireshark on load balancer, capture during initial connection
+   - Filter: quic.handshake
+   - You should see: Initial, Handshake, and Protected Payload packets
+   - Expand one of the Initial packets to show:
+     * QUIC Initial packet
+     * TLS handshake messages (ClientHello or ServerHello)
+     * Connection ID
+   - Screenshot should show the TLS handshake passing through LB unchanged
+   - This proves end-to-end encryption is maintained
+
+5. chrome-network-timing.png
+   - Open Chrome, press F12 for DevTools
+   - Go to Network tab
+   - Navigate to https://192.168.122.10:9443
+   - Click on the main document request in the Network tab
+   - Click the "Timing" sub-tab
+   - Screenshot should show the timing breakdown:
+     * Queueing
+     * Connection Start (with QUIC handshake time)
+     * Request sent
+     * Waiting (TTFB)
+     * Content Download
+   - Make sure the total time is visible (e.g., 41.4 ms)
+
+6. multiple-clients-timing.png
+   - Create a graph or table showing response times
+   - Test with 2, 5, 10, 20 concurrent clients
+   - For each, record average response time
+   - Create a line graph or bar chart showing:
+     * X-axis: Number of concurrent clients
+     * Y-axis: Average response time (ms)
+   - You can use Excel, Google Sheets, or any graphing tool
+   - Save as image
+
+   Alternative: If you have a load testing tool output, screenshot that showing:
+   - Number of concurrent clients
+   - Average response time for each scenario
+
+7. chrome-protocol-h3.png
+   - Open Chrome DevTools (F12)
+   - Go to Network tab
+   - Right-click on the column headers
+   - Enable "Protocol" column
+   - Navigate to https://192.168.122.10:9443
+   - Screenshot should clearly show "h3" in the Protocol column
+   - Make sure multiple requests are visible, all showing "h3"
+   - This is the clearest proof of HTTP/3 usage
+
+8. lb-console-logs.png
+   - Run the load balancer in terminal: ./main
+   - Send a few requests from Chrome
+   - The console should show logs like:
+     * "New connection from client: <IP>:<port>"
+     * "Selected backend: Backend 1 (192.168.122.11:8441)"
+     * "Encoded Connection ID: 0x21000145b2c7d8e9"
+     * "Routing packet with CID 0x21000145b2c7d8e9 to Backend 1"
+   - Take a screenshot of these logs
+   - This shows the routing decisions in action
+
+TESTING COMMANDS TO GENERATE TRAFFIC:
+======================================
+
+1. Single request from Chrome:
+   - Just open https://192.168.122.10:9443 in Chrome
+   - Make sure Alt-Svc is cached for HTTP/3
+
+2. Multiple concurrent requests:
+   # Using curl with --http3 flag
+   for i in {1..10}; do
+     curl --http3 https://192.168.122.10:9443 &
+   done
+   wait
+
+3. Load testing (if you have hey or apache bench):
+   hey -n 100 -c 10 https://192.168.122.10:9443
+   
+   Or with curl in a loop:
+   for i in {1..100}; do
+     curl --http3 -w "%{time_total}\n" -o /dev/null -s https://192.168.122.10:9443
+   done | awk '{sum+=$1; count++} END {print "Average: " sum/count " seconds"}'
+
+WIRESHARK FILTERS:
+==================
+
+- All QUIC traffic: quic
+- QUIC handshake only: quic.handshake
+- QUIC with specific CID: quic.dcid == 21:00:01:a5:b2:c7:d8:e9
+- Protected payload only: quic.protected_payload
+- To specific backend: ip.dst == 192.168.122.11
+
+CHROME DEVTOOLS TIPS:
+=====================
+
+1. To see Protocol column:
+   - F12 → Network tab → Right-click headers → Check "Protocol"
+
+2. To see detailed timing:
+   - Click on any request → Timing tab
+
+3. To see HTTP/3 negotiation:
+   - First request may show "h2" (HTTP/2)
+   - Subsequent requests show "h3" (HTTP/3)
+   - This is normal - browser negotiates HTTP/3 via Alt-Svc header
+
+4. To force HTTP/3 from first request:
+   - Clear browsing data (Ctrl+Shift+Del)
+   - Enable chrome://flags/#enable-quic
+   - Restart Chrome
+   - Navigate to site
+
+IMPORTANT NOTES:
+================
+
+1. Make sure all screenshots are high resolution and readable
+2. Highlight or annotate important parts (Connection ID bytes, timing values, etc.)
+3. Use consistent window sizes for better presentation
+4. All screenshots should be saved as PNG format
+5. Filename convention: lowercase with hyphens (as shown above)
+
+VERIFICATION CHECKLIST:
+=======================
+
+Before taking screenshots, verify:
+☐ Load balancer is running and listening on port 9443
+☐ All 3 backend servers are running (ports 8441, 8442, 8443)
+☐ Chrome can access https://192.168.122.10:9443 successfully
+☐ Chrome DevTools shows "h3" protocol (may need to refresh once)
+☐ Wireshark can capture QUIC packets on all VMs
+☐ Load balancer console shows routing logs
+
+If you see HTTP/2 instead of HTTP/3:
+1. Clear Chrome cache
+2. Make sure you're using HTTPS (not HTTP)
+3. Check that backend servers are running with HTTP/3 support
+4. Refresh the page - first request negotiates, second uses HTTP/3

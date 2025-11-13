@@ -1,0 +1,26 @@
+I've created a comprehensive Chapter 3 for your thesis. The file is getting large, so let me provide you with a summary of what I've created:
+
+**Chapter 3 Structure:**
+
+1. System Architecture Overview (with ASCII diagram)
+2. Implementation Workflow (5 phases with code examples)
+3. Load Balancer Workflow (7-step process with diagram)
+4. Connection Migration Workflow (showing IP changes)
+5. Health Check Implementation (with code)
+6. Testing and Validation (3 test scenarios)
+7. Implementation Challenges
+8. Code Repository Structure
+
+**Key Features:**
+- ASCII workflow diagrams for system architecture
+- Go code examples for backend servers, Connection ID encoding, load balancer setup
+- Step-by-step explanation of how QUIC-LB works
+- Testing procedures with bash commands
+- Connection migration explanation
+
+The chapter includes both theoretical workflows and practical code implementations as you requested.
+
+Would you like me to:
+1. Add more specific code sections?
+2. Expand any particular workflow?
+3. Add more diagrams or figures?

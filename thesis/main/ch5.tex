@@ -1,0 +1,56 @@
+\section{DISCUSSION}
+
+This chapter summarizes the achievements of this thesis and discusses the difficulties encountered during the implementation.
+
+\subsection{Summary of Achievements}
+
+This thesis successfully implemented a QUIC load balancer based on the IETF QUIC-LB draft-20 specification. The implementation achieved stateless routing without connection state tables, maintained end-to-end encryption with Layer 4 operation, and demonstrated minimal performance overhead of only 3-4 ms (8-9\%). The system is compatible with standard web browsers and existing QUIC implementations.
+
+\subsection{Difficulties Encountered}
+
+The project required learning multiple complex technologies simultaneously within a limited timeframe. Learning QUIC protocol from RFC 9000, understanding how it builds reliable transport on UDP, and grasping Connection IDs for routing was challenging. HTTP/3 and TLS 1.3 integration added complexity, particularly understanding how TLS 1.3 is embedded within QUIC rather than as a separate layer. Learning Go programming language with its unique concurrency model (goroutines and channels), the QUIC-GO library, and network analysis tools like Wireshark for packet capture was also necessary. Understanding the QUIC-LB specification and implementing correct Connection ID generation required careful study.
+
+Despite these challenges, systematic learning, hands-on experimentation, careful study of RFCs and documentation, and extensive use of Wireshark for validation helped overcome the difficulties.
+
+Table \ref{tab:tasks-completed} summarizes the tasks completed during the implementation:
+
+\begin{table}[H]
+\centering
+\caption{Tasks Completed During Implementation}
+\label{tab:tasks-completed}
+\renewcommand{\arraystretch}{1.8}
+\begin{tabular}{|p{11cm}|p{3.5cm}|}
+\hline
+\textbf{Task} & \textbf{Status} \\
+\hline
+Study QUIC protocol and HTTP/3 specifications & Complete \\
+\hline
+Learn Go programming language and QUIC-GO library & Complete \\
+\hline
+Understand QUIC-LB draft-20 specification & Complete \\
+\hline
+Set up development environment with 4 VMs & Complete \\
+\hline
+Generate TLS certificates using mkcert & Complete \\
+\hline
+Implement backend HTTP/3 servers & Complete \\
+\hline
+Implement Connection ID encoding/decoding functions & Complete \\
+\hline
+Implement load balancer with stateless routing & Complete \\
+\hline
+Implement health checking mechanism & Complete \\
+\hline
+Test and verify system with Wireshark & Complete \\
+\hline
+Measure performance overhead & Complete \\
+\hline
+Test with Chrome browser HTTP/3 support & Complete \\
+\hline
+\end{tabular}
+\end{table}
+\vspace{1cm}
+
+\subsection{Future Work}
+
+Future improvements include enhancing security with encryption and DDoS protection, improving speed and performance optimization, adding monitoring and logging capabilities, supporting better load balancing algorithms, and implementing dynamic backend management.

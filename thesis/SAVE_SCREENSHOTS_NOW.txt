@@ -1,0 +1,143 @@
+═══════════════════════════════════════════════════════════
+    HOW TO SAVE YOUR SCREENSHOTS FOR CHAPTER 4
+═══════════════════════════════════════════════════════════
+
+Your screenshots are EXCELLENT! ✅ 
+Now you need to save them to the correct location with the correct filenames.
+
+SAVE LOCATION:
+--------------
+/home/rith/intern/1/quic_/thesis/img/
+
+If the img/ folder doesn't exist, create it first:
+mkdir -p /home/rith/intern/1/quic_/thesis/img
+
+
+SCREENSHOTS TO SAVE:
+====================
+
+📸 Screenshot 1: Wireshark QUIC Capture
+----------------------------------------
+Filename: lb-wireshark-cid-routing.png
+Save your FIRST screenshot (Wireshark with QUIC packets) as:
+/home/rith/intern/1/quic_/thesis/img/lb-wireshark-cid-routing.png
+
+What it shows:
+✓ QUIC Initial, Handshake, Protected Payload packets
+✓ Connection IDs visible (DCID values)
+✓ Traffic to/from multiple backends (.10, .11, .12, .13)
+✓ Encrypted payloads clearly marked
+
+
+📸 Screenshot 2: Chrome DevTools Protocol
+------------------------------------------
+Filename: chrome-protocol-h3.png
+Save your SECOND screenshot (Chrome DevTools with Protocol column) as:
+/home/rith/intern/1/quic_/thesis/img/chrome-protocol-h3.png
+
+What it shows:
+✓ Protocol column showing "h3" for all requests
+✓ Multiple requests visible
+✓ Network tab with timing information
+✓ Clear proof of HTTP/3 usage
+
+
+📸 Screenshot 3: Load Balancer Logs
+------------------------------------
+Filename: lb-console-logs.png
+Save your THIRD screenshot (Terminal with load balancer logs) as:
+/home/rith/intern/1/quic_/thesis/img/lb-console-logs.png
+
+What it shows:
+✓ "Generated QUIC-LB CID for Backend #2: 320002ec"
+✓ "Load Balance: GET / -> Backend #2"
+✓ Health check information
+✓ Routing decisions visible
+
+
+QUICK SAVE COMMANDS (if screenshots are on desktop):
+=====================================================
+
+# Create img directory if needed
+mkdir -p /home/rith/intern/1/quic_/thesis/img
+
+# Copy/rename your screenshots (adjust paths as needed)
+cp ~/Desktop/screenshot1.png /home/rith/intern/1/quic_/thesis/img/lb-wireshark-cid-routing.png
+cp ~/Desktop/screenshot2.png /home/rith/intern/1/quic_/thesis/img/chrome-protocol-h3.png
+cp ~/Desktop/screenshot3.png /home/rith/intern/1/quic_/thesis/img/lb-console-logs.png
+
+
+VERIFY SCREENSHOTS ARE SAVED:
+==============================
+
+ls -lh /home/rith/intern/1/quic_/thesis/img/
+
+You should see:
+- lb-wireshark-cid-routing.png
+- chrome-protocol-h3.png
+- lb-console-logs.png
+
+
+COMPILE YOUR THESIS:
+====================
+
+cd /home/rith/intern/1/quic_/thesis
+pdflatex THESIS.tex
+bibtex THESIS
+pdflatex THESIS.tex
+pdflatex THESIS.tex
+
+The figures should now appear in your compiled PDF!
+
+
+FILE FORMAT NOTES:
+==================
+
+✓ PNG format is correct (preferred for screenshots)
+✓ Make sure images are high resolution (readable text)
+✓ File size: reasonable (<5 MB each is fine)
+✓ Filenames: EXACT names as shown above (lowercase, hyphens, .png extension)
+
+
+TROUBLESHOOTING:
+================
+
+If LaTeX can't find the images:
+1. Check filenames match exactly (case-sensitive!)
+2. Verify images are in thesis/img/ folder
+3. Check file permissions: chmod 644 thesis/img/*.png
+4. Try absolute path in LaTeX if needed
+
+If images appear too large/small in PDF:
+- They're set to use full text width (1.0\textwidth for most)
+- This should look good, but you can adjust if needed
+
+
+YOUR CHAPTER 4 STATUS:
+======================
+
+✅ Chapter 4 text written (ch4.tex)
+✅ 3 figure placeholders ready
+✅ Figures uncommented (waiting for images)
+✅ Screenshots taken and validated
+⏳ NEXT STEP: Save screenshots to img/ folder with correct names
+⏳ THEN: Compile thesis to see results!
+
+
+FINAL CHECKLIST:
+================
+
+☐ Create img/ folder
+☐ Save screenshot 1 as lb-wireshark-cid-routing.png
+☐ Save screenshot 2 as chrome-protocol-h3.png  
+☐ Save screenshot 3 as lb-console-logs.png
+☐ Verify all 3 files exist in thesis/img/
+☐ Run pdflatex to compile thesis
+☐ Open THESIS.pdf to see your figures!
+
+
+═══════════════════════════════════════════════════════════
+
+Your screenshots are professional quality! The thesis will look great! 🎓✨
+
+═══════════════════════════════════════════════════════════
